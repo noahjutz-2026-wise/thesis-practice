@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.25.2"
+__generated_with = "0.26.0"
 app = marimo.App(width="medium")
 
 
@@ -9,7 +9,6 @@ def _(mo):
     mo.md(r"""
     # Progress Grid Lookup Table
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -17,7 +16,6 @@ def _(mo):
     mo.md(r"""
     ## Inputs
     """)
-    return
 
 
 @app.cell
@@ -75,7 +73,6 @@ def _(mo):
     mo.md(r"""
     ## Meshgrid (Linspace)
     """)
-    return
 
 
 @app.cell
@@ -96,7 +93,6 @@ def _(X, Y, alt, mo, np, pd):
         height=300
     )
     mo.ui.altair_chart(_chart)
-    return
 
 
 @app.cell(hide_code=True)
@@ -104,7 +100,6 @@ def _(mo):
     mo.md(r"""
     ## Interpolated Waypoints
     """)
-    return
 
 
 @app.cell
@@ -124,14 +119,16 @@ def _(np, wp):
 
 
 @app.cell(hide_code=True)
-def _(alt, mo, np, pd, wp_interp):
+def _(X, Y, alt, mo, np, pd, wp_interp):
     _df = pd.DataFrame(wp_interp, columns=["x", "y"])
     _df["i"] = np.arange(len(_df))
     _chart = alt.Chart(_df).mark_circle().encode(
         x='x', y='y', color='i'
+    ).properties(
+        width=X * 2000,
+        height=Y * 2000
     )
     mo.ui.altair_chart(_chart)
-    return
 
 
 @app.cell(hide_code=True)
@@ -139,7 +136,6 @@ def _(mo):
     mo.md(r"""
     ## Naive Lookup Grid
     """)
-    return
 
 
 @app.cell
@@ -167,7 +163,7 @@ def _(np, wp_interp, xv, yv):
 
     map_naive = _d.argmin(axis=-1)
     map_naive.shape
-    return (map_naive,)
+    return P, map_naive
 
 
 @app.cell(hide_code=True)
@@ -184,24 +180,32 @@ def _(X, Y, alt, map_naive, mo, pd, xv, yv):
         height=Y * 2000
     )
     mo.ui.altair_chart(_chart)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## 2D Function
+    ## Direction Vector Map
     """)
-    return
 
 
 @app.cell
-def _(np):
-    def f(xv, yv):
-        P = np.stack([xv, yv], axis=-1)
-        return yv
+def _(P, mo, np, wp_interp):
+    # construct vector map
+    _v = P[..., np.newaxis, :]
+    _res = wp_interp - _v
+    _norm = np.linalg.norm(_res, axis=-1, keepdims=True)
+    _res /= _norm
 
-    return
+    # reduce
+    _idx = np.argmin(_norm, axis=-2, keepdims=True)
+    _img = np.take_along_axis(_res, _idx, axis=2)[:, :, 0, :]
+
+    # normal map
+    # _img = _res[:, :, 250, :]
+    _img = np.pad(_img, {-1: (0, 1)}, constant_values=1)
+    _img = _img * 0.5 + 1
+    mo.image(_img)
 
 
 if __name__ == "__main__":

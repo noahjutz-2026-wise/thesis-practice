@@ -297,12 +297,18 @@ def _(norm, np):
     _map = norm.argmin(axis=-1).astype(float)    # argmin returns ints, which can't hold NaN
     _map[_invalid] = np.nan
     map_walled = _map
+    _map.shape
     return (map_walled,)
 
 
 @app.cell(hide_code=True)
 def _(X, Y, alt, cell, map_walled, mo, np, pd, utils, wp_interp, xv, yv):
     mo.ui.altair_chart(utils.plot_map(np, pd, alt, map_walled, xv, yv, cell, X, Y, wp=wp_interp))
+
+
+@app.cell
+def _(map_walled, np):
+    np.savez("value_map.npz", map_walled)
 
 
 if __name__ == "__main__":

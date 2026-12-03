@@ -29,8 +29,10 @@ def _():
     import pandas as pd
     import math
     import cv2
+    import jax
+    import jax.numpy as jnp
 
-    return Path, alt, json, math, mo, np, pd
+    return Path, alt, jax, json, math, mo, np, pd
 
 
 @app.cell
@@ -54,10 +56,13 @@ def _(layout, np):
     # 1: 2 (start/end)
     # 2: 2 (x/y)
 
+    w0 = w[:, 0]
+    wv = w[:, 1] - w[:, 0]
+
     # Waypoints (N, 2)
     wp = np.array(layout["waypoints"])
     wp.shape
-    return (wp,)
+    return w0, wp, wv
 
 
 @app.cell
@@ -206,6 +211,81 @@ def _(P, mo, np, wp_interp):
     _img = np.pad(_img, {-1: (0, 1)}, constant_values=1)
     _img = _img * 0.5 + 1
     mo.image(_img)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ## Filter Visible Waypoints
+    """)
+
+
+@app.cell
+def _(jax):
+    def cross(a, b):
+        return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+
+    @jax.jit
+    def wv_intersect(v, w, v0, w0):
+        q = w0 - v0
+    
+        d = cross(v, w)
+
+        s = cross(q, w) / d 
+        t = cross(q, v) / d
+
+        return ((s >= 0) & (s <= 1) & (t >= 0) & (t <= 1)).any(-1)
+
+    return (wv_intersect,)
+
+
+@app.cell
+def _(P, np, w0, wp_interp, wv, wv_intersect):
+    _v0 = P[..., np.newaxis, :]
+    _v = wp_interp - _v0
+
+    _w0 = w0
+    _w = wv
+
+    inters = wv_intersect(
+        _v[..., np.newaxis, :],
+        _w,
+        _v0[..., np.newaxis, :],
+        _w0
+    )
+
+    _norm = np.linalg.norm(_v, axis=-1)
+
+    norm = np.where(inters, np.inf, _norm)
+    norm.shape
+    return (norm,)
+
+
+@app.cell
+def _(norm, np):
+    _dmin = norm.min(axis=-1)
+    _invalid = np.isinf(_dmin)
+
+    _map = norm.argmin(axis=-1).astype(float)    # argmin returns ints, which can't hold NaN
+    _map[_invalid] = np.nan
+    map_walled = _map
+    return (map_walled,)
+
+
+@app.cell(hide_code=True)
+def _(X, Y, alt, map_walled, mo, pd, xv, yv):
+    _m = map_walled[:, ::-1]
+    _df = pd.DataFrame({'x': xv.ravel(), 'y': yv.ravel(), 'z': _m.ravel()})
+
+    _chart = alt.Chart(_df).mark_rect().encode(
+        x=alt.X('x:O').axis(labels=False),
+        y=alt.Y('y:O').axis(labels=False),
+        color='z'
+    ).properties(
+        width=X * 2000,
+        height=Y * 2000
+    )
+    mo.ui.altair_chart(_chart)
 
 
 if __name__ == "__main__":

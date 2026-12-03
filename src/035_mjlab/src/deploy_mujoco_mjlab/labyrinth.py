@@ -150,6 +150,25 @@ class ProgressDeltaReward(ManagerTermBase):
         return rew
 
 
+class ProgressJumpTermination(ManagerTermBase):
+    def __init__(self, cfg, env):
+        super().__init__(env)
+        self.map = cfg.params["map"]
+        self.threshold = 30
+        self.prev = _map_v(env, self.map).clone()
+
+    def reset(self, env_ids=None):
+        if env_ids is None:
+            env_ids = slice(None)
+        self.prev[env_ids] = _map_v(self._env, self.map)[env_ids]
+
+    def __call__(self, env, map):
+        cur = _map_v(env, map)
+        delta = cur - self.prev
+        self.prev = cur
+        return delta > self.threshold
+
+
 def _ball_wrt_board(env: ManagerBasedRlEnv) -> torch.Tensor:
     board: Entity = env.scene["board"]
     bi = board.body_names.index("board")
@@ -323,6 +342,9 @@ def labyrinth_env_cfg(
         "time_out": TerminationTermCfg(func=time_out, time_out=True),
         "fallen": TerminationTermCfg(func=ball_fallen),
         "goal": TerminationTermCfg(func=goal, params={"map": path_progress_map}),
+        "jump": TerminationTermCfg(
+            func=ProgressJumpTermination, params={"map": path_progress_map}
+        ),
     }
     metrics = {
         "ball_x": MetricsTermCfg(func=metric_ball_pos_x),

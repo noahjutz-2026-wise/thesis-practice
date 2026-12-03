@@ -44,6 +44,10 @@ LAYOUT_PATH = (
     Path(__file__).parents[3]
     / "706_maze_build123d/src/labyrinth_game_cad/layouts/cyberrunner_hard_layout.json"
 )
+VALUE_MAP = Path(__file__).parents[3] / "038_numpy/value_map.npz"
+
+X = 290 / 1000  # mm to m
+Y = 245 / 1000  # mm to m
 
 
 @dataclass(frozen=True)
@@ -56,6 +60,30 @@ class PathProgress:
         with open(layout_path) as f:
             wp = torch.tensor(json.load(f)["waypoints"], dtype=torch.float32)
         return cls(wp.to(device), wp.to(device))
+
+
+@dataclass(frozen=True)
+class PathProgressMap:
+    map: torch.Tensor
+    extent: tuple[float, float]
+    cell: float
+
+    @classmethod
+    def from_npz(cls, path, extent, cell, device="cuda"):
+        with np.load(path) as data:
+            loaded = torch.from_numpy(data["arr_0"]).to(device)
+        return cls(loaded, extent, cell)
+
+    def to_index(self, xy: torch.Tensor) -> torch.Tensor:
+        """xy: (..., 2) world coords -> (..., 2) long indices."""
+        half = xy.new_tensor(self.extent) / 2
+        idx = torch.floor((xy + half) / self.cell).long()
+        hi = torch.tensor(self.map.shape[:2], device=xy.device) - 1
+        return torch.minimum(idx.clamp_min(0), hi)
+
+    def lookup(self, xy: torch.Tensor) -> torch.Tensor:
+        idx = self.to_index(xy)
+        return self.map[idx[..., 0], idx[..., 1]]
 
 
 class VisualizerCommand(CommandTerm):
@@ -172,6 +200,11 @@ def _closest_wp(env: ManagerBasedRlEnv, pts: torch.Tensor) -> torch.Tensor:
     return _closest(pts, bp)
 
 
+def _map_v(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
+    bp = _ball_wrt_board(env)
+    return map.lookup(bp[..., :-1])
+
+
 def ball_fallen(env: ManagerBasedRlEnv) -> torch.Tensor:
     ball_pos = _ball_wrt_board(env)
     return ball_pos[:, 2] < -0.05
@@ -235,13 +268,13 @@ def _get_scene_cfg() -> SceneCfg:
 
 
 def labyrinth_env_cfg(
-    scene_cfg: SceneCfg | None = None, path_progress: PathProgress | None = None
+    scene_cfg: SceneCfg | None = None, path_progress_map: PathProgressMap | None = None
 ) -> ManagerBasedRlEnvCfg:
     if scene_cfg is None:
         scene_cfg = _get_scene_cfg()
 
-    if path_progress is None:
-        path_progress = PathProgress.from_json(LAYOUT_PATH)
+    if path_progress_map is None:
+        path_progress_map = PathProgressMap.from_npz(VALUE_MAP, (X, Y), 0.001)
 
     board_cfg = SceneEntityCfg("board")
     ball_cfg = SceneEntityCfg("ball")
@@ -289,23 +322,23 @@ def labyrinth_env_cfg(
         "ball_y": MetricsTermCfg(func=metric_ball_pos_y),
         "ball_z": MetricsTermCfg(func=metric_ball_pos_z),
         "closest_wp": MetricsTermCfg(
-            func=_closest_wp,
-            params={"pts": torch.nn.functional.pad(path_progress.waypoints, (0, 1))},
+            func=_map_v,
+            params={"map": path_progress_map},
         ),
     }
     rewards = {
-        "closest_wp": RewardTermCfg(
-            func=ProgressDeltaReward,
-            weight=1,
-            params={"pts": torch.nn.functional.pad(path_progress.waypoints, (0, 1))},
-        )
+        # "closest_wp": RewardTermCfg(
+        #     func=ProgressDeltaReward,
+        #     weight=1,
+        #     params={"pts": torch.nn.functional.pad(path_progress.waypoints, (0, 1))},
+        # )
     }
     commands: dict[str, CommandTermCfg] = {
-        "mycmd": VisualizerCommandCfg(
-            debug_vis=True,
-            resampling_time_range=((0.0, 0.1)),
-            path_progress=path_progress,
-        )
+        # "mycmd": VisualizerCommandCfg(
+        #     debug_vis=True,
+        #     resampling_time_range=((0.0, 0.1)),
+        #     path_progress=path_progress,
+        # )
     }
     env_cfg = ManagerBasedRlEnvCfg(
         scene=scene_cfg,

@@ -143,10 +143,11 @@ class ProgressDeltaReward(ManagerTermBase):
             env_ids = slice(None)
         self.prev[env_ids] = 0
 
-    def __call__(self, *args: Any, **kwds: Any) -> Any:
-        idx = _map_v(self._env, self.map)
-        rew = idx - self.prev
-        self.prev = idx
+    def __call__(self, *args, **kwds):
+        idx = _map_v_clamped(self._env, self.map)
+        valid = ~torch.isnan(idx)
+        rew = torch.where(valid, idx - self.prev, torch.zeros_like(idx))
+        self.prev = torch.where(valid, idx, self.prev)
         return rew
 
 
@@ -155,17 +156,16 @@ class ProgressJumpTermination(ManagerTermBase):
         super().__init__(env)
         self.map = cfg.params["map"]
         self.threshold = 30
-        self.prev = _map_v(env, self.map).clone()
+        self.prev = torch.zeros((env.num_envs,), device=env.device)
 
     def reset(self, env_ids=None):
-        if env_ids is None:
-            env_ids = slice(None)
-        self.prev[env_ids] = _map_v(self._env, self.map)[env_ids]
+        self.prev[env_ids] = 0
 
-    def __call__(self, env, map):
-        cur = _map_v(env, map)
-        delta = cur - self.prev
-        self.prev = cur
+    def __call__(self, *args, **kwds):
+        cur = _map_v(self._env, self.map)
+        valid = ~torch.isnan(cur)
+        delta = torch.where(valid, cur - self.prev, torch.zeros_like(cur))
+        self.prev = torch.where(valid, cur, self.prev)
         return delta > self.threshold
 
 
@@ -222,6 +222,12 @@ def _closest_wp(env: ManagerBasedRlEnv, pts: torch.Tensor) -> torch.Tensor:
 def _map_v(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
     bp = _ball_wrt_board(env)
     return map.lookup(bp[..., :-1])
+
+
+def _map_v_clamped(env: ManagerBasedRlEnv, map: PathProgressMap):
+    v = _map_v(env, map)
+    v = torch.where(v > 30, torch.zeros_like(v), v)
+    return v
 
 
 def goal(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:

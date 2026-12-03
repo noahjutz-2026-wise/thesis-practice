@@ -36,6 +36,13 @@ def _():
 
 
 @app.cell
+def _():
+    import utils
+
+    return (utils,)
+
+
+@app.cell
 def _(Path, json):
     LAYOUT_XML = Path(__file__).parents[2] / "706_maze_build123d/src/labyrinth_game_cad/layouts/cyberrunner_hard_layout.json"
     with open(LAYOUT_XML, "r") as _f:
@@ -61,8 +68,12 @@ def _(layout, np):
 
     # Waypoints (N, 2)
     wp = np.array(layout["waypoints"])
-    wp.shape
-    return w0, wp, wv
+
+    # Holes
+
+    h = np.array(layout["holes"])
+    w.shape
+    return h, w0, wp, wv
 
 
 @app.cell
@@ -70,7 +81,8 @@ def _():
     # Maze Layout
     X = 290 / 1000 # mm to m
     Y = 245 / 1000 # mm to m
-    return X, Y
+    HOLE_D = 10.5 / 1000
+    return HOLE_D, X, Y
 
 
 @app.cell(hide_code=True)
@@ -221,6 +233,22 @@ def _(mo):
 
 
 @app.cell
+def _(HOLE_D, h, np, w0, wv):
+    # Holes
+    _a = np.linspace(0, 2 * np.pi, 13)                              # 13 angles, the last equals the first
+    _ring = HOLE_D * np.stack([np.cos(_a), np.sin(_a)], axis=-1)    # (13,2) unit-circle offsets scaled by radius
+    _pts = h[:, None, :] + _ring                                    # (N,13,2) polygon vertices per circle
+    _hl = np.stack([_pts[:, :-1], _pts[:, 1:]], axis=2).reshape(-1, 2, 2)   # (N*12,2,2)
+
+    hl0 = _hl[..., 0, :]
+    hlv = _hl[..., 1, :] - _hl[..., 0, :]
+
+    segs_0 = np.concat([w0, hl0])
+    segs_v = np.concat([wv, hlv])
+    return segs_0, segs_v
+
+
+@app.cell
 def _(jax):
     def cross(a, b):
         return a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
@@ -240,12 +268,12 @@ def _(jax):
 
 
 @app.cell
-def _(P, np, w0, wp_interp, wv, wv_intersect):
+def _(P, np, segs_0, segs_v, wp_interp, wv_intersect):
     _v0 = P[..., np.newaxis, :]
     _v = wp_interp - _v0
 
-    _w0 = w0
-    _w = wv
+    _w0 = segs_0 # hl0 
+    _w = segs_v # hlv
 
     inters = wv_intersect(
         _v[..., np.newaxis, :],
@@ -273,19 +301,8 @@ def _(norm, np):
 
 
 @app.cell(hide_code=True)
-def _(X, Y, alt, map_walled, mo, pd, xv, yv):
-    _m = map_walled[:, ::-1]
-    _df = pd.DataFrame({'x': xv.ravel(), 'y': yv.ravel(), 'z': _m.ravel()})
-
-    _chart = alt.Chart(_df).mark_rect().encode(
-        x=alt.X('x:O').axis(labels=False),
-        y=alt.Y('y:O').axis(labels=False),
-        color='z'
-    ).properties(
-        width=X * 2000,
-        height=Y * 2000
-    )
-    mo.ui.altair_chart(_chart)
+def _(X, Y, alt, cell, map_walled, mo, np, pd, utils, wp_interp, xv, yv):
+    mo.ui.altair_chart(utils.plot_map(np, pd, alt, map_walled, xv, yv, cell, X, Y, wp=wp_interp))
 
 
 if __name__ == "__main__":

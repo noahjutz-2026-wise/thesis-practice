@@ -205,6 +205,12 @@ def _map_v(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
     return map.lookup(bp[..., :-1])
 
 
+def goal(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
+    v = _map_v(env, map)
+
+    return v == 499
+
+
 def ball_fallen(env: ManagerBasedRlEnv) -> torch.Tensor:
     ball_pos = _ball_wrt_board(env)
     return ball_pos[:, 2] < -0.05
@@ -316,6 +322,7 @@ def labyrinth_env_cfg(
     terminations = {
         "time_out": TerminationTermCfg(func=time_out, time_out=True),
         "fallen": TerminationTermCfg(func=ball_fallen),
+        "goal": TerminationTermCfg(func=goal, params={"map": path_progress_map}),
     }
     metrics = {
         "ball_x": MetricsTermCfg(func=metric_ball_pos_x),
@@ -327,11 +334,16 @@ def labyrinth_env_cfg(
         ),
     }
     rewards = {
-        "closest_wp": RewardTermCfg(
+        "map": RewardTermCfg(
             func=ProgressDeltaReward,
             weight=1,
             params={"map": path_progress_map},
-        )
+        ),
+        "goal": RewardTermCfg(
+            func=goal,
+            params={"map": path_progress_map},
+            weight=20,
+        ),
     }
     commands: dict[str, CommandTermCfg] = {
         # "mycmd": VisualizerCommandCfg(

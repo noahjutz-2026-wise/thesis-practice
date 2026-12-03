@@ -134,7 +134,7 @@ class VisualizerCommandCfg(CommandTermCfg):
 
 class ProgressDeltaReward(ManagerTermBase):
     def __init__(self, cfg, env) -> None:
-        self.pts = cfg.params["pts"].to(env.device)
+        self.map = cfg.params["map"]
         self.prev = torch.zeros((env.num_envs,), device=env.device)
         super().__init__(env)
 
@@ -144,7 +144,7 @@ class ProgressDeltaReward(ManagerTermBase):
         self.prev[env_ids] = 0
 
     def __call__(self, *args: Any, **kwds: Any) -> Any:
-        idx = _closest_wp(self._env, self.pts)
+        idx = _map_v(self._env, self.map)
         rew = idx - self.prev
         self.prev = idx
         return rew
@@ -327,11 +327,11 @@ def labyrinth_env_cfg(
         ),
     }
     rewards = {
-        # "closest_wp": RewardTermCfg(
-        #     func=ProgressDeltaReward,
-        #     weight=1,
-        #     params={"pts": torch.nn.functional.pad(path_progress.waypoints, (0, 1))},
-        # )
+        "closest_wp": RewardTermCfg(
+            func=ProgressDeltaReward,
+            weight=1,
+            params={"map": path_progress_map},
+        )
     }
     commands: dict[str, CommandTermCfg] = {
         # "mycmd": VisualizerCommandCfg(

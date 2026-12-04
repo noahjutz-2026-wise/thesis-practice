@@ -28,6 +28,7 @@ from mjlab.managers.termination_manager import TerminationTermCfg
 from mjlab.rl.config import RslRlOnPolicyRunnerCfg
 from mjlab.rl.vecenv_wrapper import RslRlVecEnvWrapper
 from mjlab.scene.scene import SceneCfg
+from mjlab.sim.sim import SimulationCfg
 from mjlab.terrains.terrain_entity import TerrainEntityCfg
 from mjlab.utils.lab_api.math import (
     combine_frame_transforms,
@@ -383,8 +384,10 @@ def labyrinth_env_cfg(
         #     path_progress=path_progress,
         # )
     }
+    sim = SimulationCfg(njmax=120)
     env_cfg = ManagerBasedRlEnvCfg(
         scene=scene_cfg,
+        sim=sim,
         decimation=5,
         events=events,
         actions=actions,

@@ -47,6 +47,9 @@ LAYOUT_PATH = (
     / "706_maze_build123d/src/labyrinth_game_cad/layouts/cyberrunner_hard_layout.json"
 )
 VALUE_MAP = Path(__file__).parents[3] / "038_numpy/value_map.npz"
+DIRMAP = Path(__file__).parents[3] / "038_numpy/dirmap.npz"
+VALUE_MAP_KEYS = ("naive", "walled")
+DIRMAP_KEYS = ("n0", "n1", "n3", "n20")
 
 X = 290 / 1000  # mm to m
 Y = 245 / 1000  # mm to m
@@ -65,15 +68,17 @@ class PathProgress:
 
 
 @dataclass(frozen=True)
-class PathProgressMap:
-    map: torch.Tensor
+class ValueMap:
+    map: torch.Tensor  # (H, W) or (H, W, K)
     extent: tuple[float, float]
     cell: float
 
     @classmethod
-    def from_npz(cls, path, extent, cell, device="cuda"):
+    def from_npz(cls, path, extent, cell, key="arr_0", device="cuda"):
         with np.load(path) as data:
-            loaded = torch.from_numpy(data["arr_0"]).to(device)
+            loaded = torch.from_numpy(
+                np.asarray(data[key], dtype=np.float32)
+            ).to(device)
         return cls(loaded, extent, cell)
 
     def to_index(self, xy: torch.Tensor) -> torch.Tensor:
@@ -221,18 +226,18 @@ def _closest_wp(env: ManagerBasedRlEnv, pts: torch.Tensor) -> torch.Tensor:
     return _closest(pts, bp)
 
 
-def _map_v(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
+def _map_v(env: ManagerBasedRlEnv, map: ValueMap) -> torch.Tensor:
     bp = _ball_wrt_board(env)
     return map.lookup(bp[..., :-1])
 
 
-def _map_v_clamped(env: ManagerBasedRlEnv, map: PathProgressMap):
+def _map_v_clamped(env: ManagerBasedRlEnv, map: ValueMap):
     v = _map_v(env, map)
     v = torch.where(v > 30, torch.zeros_like(v), v)
     return v
 
 
-def goal(env: ManagerBasedRlEnv, map: PathProgressMap) -> torch.Tensor:
+def goal(env: ManagerBasedRlEnv, map: ValueMap) -> torch.Tensor:
     v = _map_v(env, map)
 
     return v == 499
@@ -301,13 +306,29 @@ def _get_scene_cfg() -> SceneCfg:
 
 
 def labyrinth_env_cfg(
-    scene_cfg: SceneCfg | None = None, path_progress_map: PathProgressMap | None = None
+    scene_cfg: SceneCfg | None = None,
+    naive_map: ValueMap | None = None,
+    walled_map: ValueMap | None = None,
+    n0_map: ValueMap | None = None,
+    n1_map: ValueMap | None = None,
+    n3_map: ValueMap | None = None,
+    n20_map: ValueMap | None = None,
 ) -> ManagerBasedRlEnvCfg:
     if scene_cfg is None:
         scene_cfg = _get_scene_cfg()
 
-    if path_progress_map is None:
-        path_progress_map = PathProgressMap.from_npz(VALUE_MAP, (X, Y), 0.001)
+    if naive_map is None:
+        naive_map = ValueMap.from_npz(VALUE_MAP, (X, Y), 0.001, key="naive")
+    if walled_map is None:
+        walled_map = ValueMap.from_npz(VALUE_MAP, (X, Y), 0.001, key="walled")
+    if n0_map is None:
+        n0_map = ValueMap.from_npz(DIRMAP, (X, Y), 0.001, key="n0")
+    if n1_map is None:
+        n1_map = ValueMap.from_npz(DIRMAP, (X, Y), 0.001, key="n1")
+    if n3_map is None:
+        n3_map = ValueMap.from_npz(DIRMAP, (X, Y), 0.001, key="n3")
+    if n20_map is None:
+        n20_map = ValueMap.from_npz(DIRMAP, (X, Y), 0.001, key="n20")
 
     board_cfg = SceneEntityCfg("board")
     ball_cfg = SceneEntityCfg("ball")
@@ -335,6 +356,10 @@ def labyrinth_env_cfg(
             func=obs_fns.base_ang_vel, params={"asset_cfg": ball_cfg}
         ),
         "last_action": ObservationTermCfg(func=obs_fns.last_action),
+        "dir_n0": ObservationTermCfg(func=_map_v, params={"map": n0_map}),
+        "dir_n1": ObservationTermCfg(func=_map_v, params={"map": n1_map}),
+        "dir_n3": ObservationTermCfg(func=_map_v, params={"map": n3_map}),
+        "dir_n20": ObservationTermCfg(func=_map_v, params={"map": n20_map}),
     }
     observations = {
         "actor": ObservationGroupCfg(terms=actor_obs_terms),
@@ -349,9 +374,9 @@ def labyrinth_env_cfg(
     terminations = {
         "time_out": TerminationTermCfg(func=time_out, time_out=True),
         "fallen": TerminationTermCfg(func=ball_fallen),
-        "goal": TerminationTermCfg(func=goal, params={"map": path_progress_map}),
+        "goal": TerminationTermCfg(func=goal, params={"map": walled_map}),
         "jump": TerminationTermCfg(
-            func=ProgressJumpTermination, params={"map": path_progress_map}
+            func=ProgressJumpTermination, params={"map": walled_map}
         ),
     }
     metrics = {
@@ -360,18 +385,24 @@ def labyrinth_env_cfg(
         "ball_z": MetricsTermCfg(func=metric_ball_pos_z),
         "closest_wp": MetricsTermCfg(
             func=_map_v,
-            params={"map": path_progress_map},
+            params={"map": walled_map},
+        ),
+        "dir_n1_x": MetricsTermCfg(
+            func=lambda env, map: _map_v(env, map)[..., 0], params={"map": n1_map}
+        ),
+        "dir_n1_y": MetricsTermCfg(
+            func=lambda env, map: _map_v(env, map)[..., 1], params={"map": n1_map}
         ),
     }
     rewards = {
         "map": RewardTermCfg(
             func=ProgressDeltaReward,
             weight=1,
-            params={"map": path_progress_map},
+            params={"map": walled_map},
         ),
         "goal": RewardTermCfg(
             func=goal,
-            params={"map": path_progress_map},
+            params={"map": walled_map},
             weight=20,
         ),
         "hole": RewardTermCfg(func=ball_fallen, weight=-0.5),

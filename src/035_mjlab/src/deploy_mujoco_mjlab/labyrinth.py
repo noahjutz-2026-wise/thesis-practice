@@ -1,7 +1,5 @@
-import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import mujoco
 import numpy as np
@@ -17,7 +15,6 @@ from mjlab.envs.mdp.events import reset_scene_to_default
 from mjlab.envs.mdp.rewards import is_alive
 from mjlab.envs.mdp.terminations import time_out
 from mjlab.managers.action_manager import ActionTermCfg
-from mjlab.managers.command_manager import CommandTerm, CommandTermCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.manager_base import ManagerTermBase
 from mjlab.managers.metrics_manager import MetricsTermCfg
@@ -31,21 +28,13 @@ from mjlab.scene.scene import SceneCfg
 from mjlab.sim.sim import SimulationCfg
 from mjlab.terrains.terrain_entity import TerrainEntityCfg
 from mjlab.utils.lab_api.math import (
-    combine_frame_transforms,
-    matrix_from_quat,
     subtract_frame_transforms,
-    transform_points,
 )
 from mjlab.viewer import NativeMujocoViewer
-from mjlab.viewer.debug_visualizer import DebugVisualizer
 
 from deploy_mujoco_mjlab.cartpole import EntityCfg
 
 LABYRINTH_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
-LAYOUT_PATH = (
-    Path(__file__).parents[3]
-    / "706_maze_build123d/src/labyrinth_game_cad/layouts/cyberrunner_hard_layout.json"
-)
 VALUE_MAP = Path(__file__).parents[3] / "038_numpy/value_map.npz"
 DIRMAP = Path(__file__).parents[3] / "038_numpy/dirmap.npz"
 VALUE_MAP_KEYS = ("naive", "walled")
@@ -53,18 +42,6 @@ DIRMAP_KEYS = ("n0", "n1", "n3", "n20")
 
 X = 290 / 1000  # mm to m
 Y = 245 / 1000  # mm to m
-
-
-@dataclass(frozen=True)
-class PathProgress:
-    waypoints: torch.Tensor
-    waypoints_interp: torch.Tensor  # Not yet implemented
-
-    @classmethod
-    def from_json(cls, layout_path, spacing=0.25, device="cuda"):
-        with open(layout_path) as f:
-            wp = torch.tensor(json.load(f)["waypoints"], dtype=torch.float32)
-        return cls(wp.to(device), wp.to(device))
 
 
 @dataclass(frozen=True)
@@ -91,52 +68,6 @@ class ValueMap:
     def lookup(self, xy: torch.Tensor) -> torch.Tensor:
         idx = self.to_index(xy)
         return self.map[idx[..., 0], idx[..., 1]]
-
-
-class VisualizerCommand(CommandTerm):
-    def __init__(self, cfg: CommandTermCfg, env: ManagerBasedRlEnv):
-        super().__init__(cfg, env)
-        assert isinstance(cfg, VisualizerCommandCfg)
-        self.path_progress = cfg.path_progress
-
-    @property
-    def command(self) -> torch.Tensor:
-        return torch.zeros(self.num_envs, 3, device=self.device)
-
-    def _resample_command(self, env_ids: torch.Tensor) -> None:
-        pass
-
-    def _update_command(self, env_ids: torch.Tensor | None) -> None:
-        pass
-
-    def _update_metrics(self) -> None:
-        pass
-
-    def _debug_vis_impl(self, visualizer: "DebugVisualizer") -> None:
-        pts = self.path_progress.waypoints  # (M, 2)
-        pts = torch.cat([pts, torch.zeros_like(pts[:, :1])], dim=-1)  # (M, 3)
-        p_w, r_w = _board_to_world(self._env, pts)
-        mat = matrix_from_quat(r_w)  # (E, M, 3, 3)
-
-        closest = _closest_wp(self._env, pts)
-
-        for e in range(p_w.shape[0]):
-            for m in range(mat.shape[1]):
-                is_closest = m == closest[e]
-                visualizer.add_box(
-                    center=p_w[e, m].cpu().numpy(),
-                    size=np.ones(3) * 0.005,
-                    mat=mat[e, m].cpu().numpy(),
-                    color=(1, 0, 0, 1) if not is_closest else (0, 1, 0, 1),
-                )
-
-
-@dataclass(kw_only=True)
-class VisualizerCommandCfg(CommandTermCfg):
-    path_progress: PathProgress
-
-    def build(self, env: ManagerBasedRlEnv) -> CommandTerm:
-        return VisualizerCommand(self, env)
 
 
 class ProgressDeltaReward(ManagerTermBase):
@@ -187,43 +118,6 @@ def _ball_wrt_board(env: ManagerBasedRlEnv) -> torch.Tensor:
         ball.data.root_link_pos_w,
     )
     return ball_pos
-
-
-def _board_to_world(
-    env: ManagerBasedRlEnv, pts: torch.Tensor
-) -> tuple[torch.Tensor, torch.Tensor]:
-    E = env.num_envs
-    board: Entity = env.scene["board"]
-    bi = board.body_names.index("board")
-    M = pts.shape[0]
-
-    pos = board.data.body_link_pos_w[:, bi]  # (E, 3)
-    quat = board.data.body_link_quat_w[:, bi]  # (E, 4)
-
-    # Repeat each pos & quat M times
-    pos_f = pos.unsqueeze(1).expand(E, M, 3)  # (E, M, 3)
-    pos_f = pos_f.reshape(-1, 3)  # (E*M, 3)
-    quat_f = quat.unsqueeze(1).expand(E, M, 4)  # (E, M, 4)
-    quat_f = quat_f.reshape(-1, 4)  # (E*M, 4)
-    pts_f = pts.unsqueeze(0).expand(E, M, 3).reshape(-1, 3)  # (E*M, 3)
-
-    p_w, r_w = combine_frame_transforms(
-        pos_f,
-        quat_f,
-        pts_f,
-    )
-    p_w = p_w.view(E, M, 3)  # (E, M, 3)
-    r_w = r_w.view(E, M, 4)  # (E, M, 4)
-    return p_w, r_w
-
-
-def _closest(pts: torch.Tensor, pt: torch.Tensor) -> torch.Tensor:
-    return torch.linalg.norm(pts - pt.unsqueeze(1), dim=-1).argmin(dim=-1)
-
-
-def _closest_wp(env: ManagerBasedRlEnv, pts: torch.Tensor) -> torch.Tensor:
-    bp = _ball_wrt_board(env)
-    return _closest(pts, bp)
 
 
 def _map_v(env: ManagerBasedRlEnv, map: ValueMap) -> torch.Tensor:
@@ -408,13 +302,6 @@ def labyrinth_env_cfg(
         "hole": RewardTermCfg(func=ball_fallen, weight=-0.5),
         "time": RewardTermCfg(func=is_alive, weight=-0.001),
     }
-    commands: dict[str, CommandTermCfg] = {
-        # "mycmd": VisualizerCommandCfg(
-        #     debug_vis=True,
-        #     resampling_time_range=((0.0, 0.1)),
-        #     path_progress=path_progress,
-        # )
-    }
     sim = SimulationCfg(njmax=120)
     env_cfg = ManagerBasedRlEnvCfg(
         scene=scene_cfg,
@@ -426,7 +313,6 @@ def labyrinth_env_cfg(
         metrics=metrics,
         episode_length_s=10,
         rewards=rewards,
-        commands=commands,
         observations=observations,
     )
     return env_cfg

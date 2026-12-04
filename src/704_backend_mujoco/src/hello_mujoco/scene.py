@@ -91,7 +91,12 @@ def scene() -> mujoco.MjSpec:
 
     ball = spec.worldbody.add_body(name="ball", pos=[0.01, 0.100, 0.01])
     ball.add_geom(
-        type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[0.007], mass=0.005, rgba=colors["ball"]
+        type=mujoco.mjtGeom.mjGEOM_SPHERE,
+        size=[0.007],
+        mass=0.005,
+        rgba=colors["ball"],
+        friction=[1, 0.005, 0.0001],
+        condim=6,
     )
     ball.add_freejoint(name="joint_ball_free")
 

@@ -14,6 +14,7 @@ from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import observations as obs_fns
 from mjlab.envs.mdp.actions.actions import JointEffortActionCfg
 from mjlab.envs.mdp.events import reset_scene_to_default
+from mjlab.envs.mdp.rewards import is_alive
 from mjlab.envs.mdp.terminations import time_out
 from mjlab.managers.action_manager import ActionTermCfg
 from mjlab.managers.command_manager import CommandTerm, CommandTermCfg
@@ -372,6 +373,8 @@ def labyrinth_env_cfg(
             params={"map": path_progress_map},
             weight=20,
         ),
+        "hole": RewardTermCfg(func=ball_fallen, weight=-0.5),
+        "time": RewardTermCfg(func=is_alive, weight=-0.001),
     }
     commands: dict[str, CommandTermCfg] = {
         # "mycmd": VisualizerCommandCfg(

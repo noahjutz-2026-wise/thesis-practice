@@ -11,3 +11,10 @@ stages:
       - src/dvc_data_prep/sources/get_wandb.py
     outs:
       - outs/wandb_returns.json
+  mjlab_training:
+    cmd: uv run python -m dvc_data_prep.processors.mjlab_training
+    deps:
+      - src/dvc_data_prep/sources/get_mjlab.py
+      - src/dvc_data_prep/processors/mjlab_training.py
+    outs:
+      - outs/mjlab_training.json

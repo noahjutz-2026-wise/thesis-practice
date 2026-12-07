@@ -22,7 +22,7 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
-from mjlab.rl.config import RslRlOnPolicyRunnerCfg
+from mjlab.rl.config import RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from mjlab.rl.vecenv_wrapper import RslRlVecEnvWrapper
 from mjlab.scene.scene import SceneCfg
 from mjlab.sim.sim import SimulationCfg
@@ -319,7 +319,10 @@ def labyrinth_env_cfg(
 
 
 def labyrinth_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-    return RslRlOnPolicyRunnerCfg(experiment_name="labyrinth")
+    return RslRlOnPolicyRunnerCfg(
+        experiment_name="labyrinth",
+        algorithm=RslRlPpoAlgorithmCfg(learning_rate=3e-4, desired_kl=0.005),
+    )
 
 
 def main():

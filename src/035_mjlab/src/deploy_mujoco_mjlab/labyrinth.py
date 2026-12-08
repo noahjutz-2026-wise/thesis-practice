@@ -84,7 +84,7 @@ class ProgressDeltaReward(ManagerTermBase):
     def __call__(self, *args, **kwds):
         idx = _map_v_clamped(self._env, self.map)
         valid = ~torch.isnan(idx)
-        rew = torch.where(valid, idx - self.prev, torch.zeros_like(idx))
+        rew = torch.where(valid, torch.clamp(idx - self.prev, -1.0, 1.0), torch.zeros_like(idx))
         self.prev = torch.where(valid, idx, self.prev)
         return rew
 
@@ -249,6 +249,7 @@ def labyrinth_env_cfg(
         "ball_base_ang_vel": ObservationTermCfg(
             func=obs_fns.base_ang_vel, params={"asset_cfg": ball_cfg}
         ),
+        "ball_pos_wrt_board": ObservationTermCfg(func=_ball_wrt_board),
         "last_action": ObservationTermCfg(func=obs_fns.last_action),
         "dir_n0": ObservationTermCfg(func=_map_v, params={"map": n0_map}),
         "dir_n1": ObservationTermCfg(func=_map_v, params={"map": n1_map}),

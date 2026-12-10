@@ -25,3 +25,24 @@ stages:
       - src/dvc_data_prep/processors/mjlab_positions.py
     outs:
       - outs/mjlab_positions.npz
+  mjlab_rollouts:
+    # Rollout needs mjlab/mujoco-warp/torch; run with the mjlab project's venv
+    # python instead of adding mjlab to this repo's environment. The module has
+    # no dvc_data_prep imports, so it runs as a plain script (no PYTHONPATH,
+    # no shell-specific variable assignment).
+    cmd: ../035_mjlab/.venv/bin/python src/dvc_data_prep/processors/mjlab_rollouts.py
+    deps:
+      - src/dvc_data_prep/processors/mjlab_rollouts.py
+      - ../035_mjlab/src/deploy_mujoco_mjlab/labyrinth.py
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed60/2026-12-08_15-56-07/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed61/2026-12-08_19-22-57/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed62/2026-12-08_22-49-40/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed63/2026-12-09_02-30-10/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed64/2026-12-09_05-59-59/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed65/2026-12-09_09-54-31/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed66/2026-12-09_13-31-49/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed67/2026-12-09_17-09-01/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed68/2026-12-09_20-39-48/model_24999.pt
+      - ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed69/2026-12-10_00-15-27/model_24999.pt
+    outs:
+      - outs/mjlab_rollouts.json

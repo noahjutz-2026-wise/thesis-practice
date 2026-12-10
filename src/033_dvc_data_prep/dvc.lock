@@ -33,3 +33,70 @@ stages:
       hash: md5
       md5: 65a1e78d2c1d6c8d9e4efd5fddfb66e7
       size: 7581
+  mjlab_rollouts:
+    cmd: ../035_mjlab/.venv/bin/python 
+      src/dvc_data_prep/processors/mjlab_rollouts.py
+    deps:
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed60/2026-12-08_15-56-07/model_24999.pt
+      hash: md5
+      md5: 7c67f1b861cc5ad01eabd2138fafbb5f
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed61/2026-12-08_19-22-57/model_24999.pt
+      hash: md5
+      md5: aa425d33f544df644099e0a74ed2c0bb
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed62/2026-12-08_22-49-40/model_24999.pt
+      hash: md5
+      md5: 5e538755509a6b77d5300521dc2246dc
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed63/2026-12-09_02-30-10/model_24999.pt
+      hash: md5
+      md5: 6b086f15acba0fd7fd3a63099fd2a221
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed64/2026-12-09_05-59-59/model_24999.pt
+      hash: md5
+      md5: 99d8fc55898ce0055605ff2eb0cbf4d4
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed65/2026-12-09_09-54-31/model_24999.pt
+      hash: md5
+      md5: 10dd08a858a882612d8bdc0263362a01
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed66/2026-12-09_13-31-49/model_24999.pt
+      hash: md5
+      md5: 589e5764046a8c5d117e482e4b4747f9
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed67/2026-12-09_17-09-01/model_24999.pt
+      hash: md5
+      md5: 4adf13815db84fa048d2f804f328fd51
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed68/2026-12-09_20-39-48/model_24999.pt
+      hash: md5
+      md5: 389c16b58811d0e9a0514e1b5f085001
+      size: 919615
+    - path: 
+        ../035_mjlab/scripts/logs/rsl_rl/labyrinth_seed69/2026-12-10_00-15-27/model_24999.pt
+      hash: md5
+      md5: 8bc8f642d410cfdb2bc42273b4ea2862
+      size: 919615
+    - path: ../035_mjlab/src/deploy_mujoco_mjlab/labyrinth.py
+      hash: md5
+      md5: e8f397b86235675ac7d0bde0a59e624b
+      size: 11940
+    - path: src/dvc_data_prep/processors/mjlab_rollouts.py
+      hash: md5
+      md5: 59f2d8fb1da8260e2f1b48b08a9c5c6e
+      size: 4843
+    outs:
+    - path: outs/mjlab_rollouts.json
+      hash: md5
+      md5: 347bf72c462d9287284f28a38065a4d5
+      size: 339325

@@ -1,13 +1,19 @@
 """W&B source for the mjlab simulation-training runs.
 
-Only runs whose logged environment configuration matches the current
-``deploy_mujoco_mjlab.labyrinth`` task ("Labyrinth-Game-v0") are selected;
-earlier runs stem from superseded reward/observation designs.
+The runs selected are the finished ones that carry the ``include_in_thesis``
+tag, which marks the multi-seed set of one configuration. Runs that were
+killed, crashed or failed are incomplete and are not data.
+
+All selected runs share one configuration and differ only in their seed, so
+they are labelled by that configuration rather than by their timestamp, and
+their series are aggregated over runs as the median with its standard error
+before being written out.
 """
 
 import wandb
 
 ENTITY_PROJECT = "tjno/mjlab"
+TASK = "Labyrinth-Game-v0"
 
 # Signature of the env_cfg in the current labyrinth.py: reward terms,
 # termination terms, actor observation terms, episode length, decimation.
@@ -28,9 +34,16 @@ SIGNATURE = {
     "decimation": 5,
 }
 
+# Number of waypoints in the progress map; the last index bounds the path.
+WAYPOINTS = 500
+
 METRICS = (
     "Train/mean_reward",
     "Train/mean_episode_length",
+    "Episode_Reward/map",
+    "Episode_Reward/goal",
+    "Episode_Reward/hole",
+    "Episode_Reward/time",
     "Episode_Termination/goal",
     "Episode_Termination/fallen",
     "Episode_Termination/time_out",
@@ -57,10 +70,17 @@ def _signature(run) -> dict:
     }
 
 
+TAG = "include_in_thesis"
+
+
 def select_runs() -> list:
-    """Runs logged with the current labyrinth task configuration, oldest first."""
+    """Finished runs of the multi-seed set, oldest first."""
     api = wandb.Api()
-    runs = [r for r in api.runs(ENTITY_PROJECT, per_page=3000) if _signature(r) == SIGNATURE]
+    runs = [
+        r
+        for r in api.runs(ENTITY_PROJECT, per_page=3000)
+        if r.state == "finished" and TAG in (r.tags or [])
+    ]
     return sorted(runs, key=lambda r: r.created_at)
 
 
@@ -86,28 +106,82 @@ def run_series(run) -> dict:
     return series
 
 
+def _label(run) -> dict:
+    """Configuration that defines a run group, in place of its timestamp."""
+    config = dict(run.config)
+    env_cfg = config.get("env_cfg") or {}
+    train_cfg = config.get("train_cfg") or {}
+    return {
+        "task": TASK,
+        "algorithm": "PPO",
+        "num_envs": (env_cfg.get("scene") or {}).get("num_envs"),
+        "num_steps_per_env": train_cfg.get("num_steps_per_env"),
+        "episode_length_s": env_cfg.get("episode_length_s"),
+    }
+
+
+def _aggregate(frames: list) -> dict:
+    """Median and standard error of each metric over runs, aligned on iteration."""
+    iterations = sorted({i for f in frames for i in f["iteration"]})
+    lookups = [
+        {k: dict(zip(f["iteration"], f[k])) for k in METRICS} for f in frames
+    ]
+    series = {"iteration": iterations}
+    for key in METRICS:
+        median, error = [], []
+        for it in iterations:
+            values = [
+                lk[key][it] for lk in lookups
+                if lk[key].get(it) is not None
+            ]
+            if not values:
+                median.append(None)
+                error.append(None)
+                continue
+            ordered = sorted(values)
+            n = len(ordered)
+            mid = n // 2
+            med = ordered[mid] if n % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+            if n > 1:
+                mean = sum(ordered) / n
+                var = sum((v - mean) ** 2 for v in ordered) / (n - 1)
+                err = (var**0.5) / (n**0.5)
+            else:
+                err = 0.0
+            median.append(med)
+            error.append(err)
+        series[key] = {"median": median, "se": error}
+    return series
+
+
 def training_data() -> dict:
-    """Processed training runs, downsampled for visualization."""
-    train_cfg = None
-    out = []
+    """Aggregated training series of all completed runs of one configuration."""
+    runs = select_runs()
+    if not runs:
+        raise RuntimeError("no finished run matches the current task configuration")
+    label = _label(runs[0])
+    frames = [run_series(run) for run in runs]
+    return {
+        "label": label,
+        "runs": len(runs),
+        "waypoints": WAYPOINTS,
+        "series": _aggregate(frames),
+    }
+
+
+def positions() -> list:
+    """Ball positions (x, y) in the board frame, one per logged iteration.
+
+    ``Episode_Metrics/ball_x`` and ``ball_y`` are the mean ball position of the
+    episodes of an iteration, so each sample is the average position over all
+    environments that terminated in that iteration.
+    """
+    points = []
     for run in select_runs():
-        cfg = dict(run.config).get("train_cfg") or {}
-        train_cfg = train_cfg or {
-            "num_envs": ((dict(run.config).get("env_cfg") or {}).get("scene") or {}).get("num_envs"),
-            "num_steps_per_env": cfg.get("num_steps_per_env"),
-            "seed": cfg.get("seed"),
-            "learning_rate": (cfg.get("algorithm") or {}).get("learning_rate"),
-            "actor_hidden_dims": (cfg.get("actor") or {}).get("hidden_dims"),
-        }
-        series = run_series(run)
-        out.append(
-            {
-                "name": run.name,
-                "created_at": run.created_at,
-                "state": run.state,
-                "seed": cfg.get("seed"),
-                "iterations": len(series["iteration"]),
-                "series": series,
-            }
-        )
-    return {"config": train_cfg, "runs": out}
+        for row in run.history(samples=100_000, pandas=False):
+            x = _num(row.get("Episode_Metrics/ball_x"))
+            y = _num(row.get("Episode_Metrics/ball_y"))
+            if x is None or y is None:
+                continue
+            points.append((x, y))
+    return points

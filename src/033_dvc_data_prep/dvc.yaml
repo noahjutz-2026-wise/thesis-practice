@@ -18,3 +18,10 @@ stages:
       - src/dvc_data_prep/processors/mjlab_training.py
     outs:
       - outs/mjlab_training.json
+  mjlab_positions:
+    cmd: uv run python -m dvc_data_prep.processors.mjlab_positions
+    deps:
+      - src/dvc_data_prep/sources/get_mjlab.py
+      - src/dvc_data_prep/processors/mjlab_positions.py
+    outs:
+      - outs/mjlab_positions.npz

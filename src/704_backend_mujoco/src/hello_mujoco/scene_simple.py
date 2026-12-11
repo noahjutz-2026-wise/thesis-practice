@@ -42,4 +42,14 @@ def scene() -> mujoco.MjSpec:
         stiffness=5,
     )
 
+    for ax in ("x", "y"):
+        spec.add_actuator(
+            type=mujoco.mjtActuator.mjACTUATOR_POSITION,
+            trntype=mujoco.mjtTrn.mjTRN_JOINT,
+            name=f"motor_{ax}",
+            target=f"joint_{ax}",
+            ctrlrange=[-1, 1],
+            gainprm=[1] + [0] * 9,
+        )
+
     return spec

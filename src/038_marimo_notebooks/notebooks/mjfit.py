@@ -8,6 +8,7 @@ with app.setup:
     import altair as alt
     import pandas as pd
     import marimo as mo
+    import shapely
 
 
 @app.cell(hide_code=True)
@@ -57,7 +58,11 @@ def _():
 
 @app.cell
 def _():
-    mjfit._polygon
+    outer = shapely.box(-4, -4, 4, 4)
+    c1 = shapely.Point(-2, 0).buffer(1, quad_segs=15)
+    c2 = shapely.Point(2, 0).buffer(1, quad_segs=2)
+    tris = shapely.constrained_delaunay_triangles(outer.difference(c1).difference(c2))
+    tris
 
 
 if __name__ == "__main__":

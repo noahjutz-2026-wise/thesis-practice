@@ -26,21 +26,19 @@ def scene() -> mujoco.MjSpec:
         name="joint_x",
         type=mujoco.mjtJoint.mjJNT_HINGE,
         axis=[1, 0, 0],
-        # limited=True,
-        # range=[-10, 10],
-        # frictionloss=0.1,
-        damping=0.2,
-        stiffness=1,
+        limited=True,
+        range=[-10, 10],
+        damping=2,
+        stiffness=5,
     )
 
     board.add_joint(
         name="joint_y",
         type=mujoco.mjtJoint.mjJNT_HINGE,
         axis=[0, 1, 0],
-        # limited=True,
-        # range=[-10, 10],
-        # frictionloss=0.1,
-        damping=0.2,
+        limited=True,
+        range=[-10, 10],
+        damping=2,
         stiffness=5,
     )
 

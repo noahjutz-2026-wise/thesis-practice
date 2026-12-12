@@ -1,6 +1,8 @@
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import mujoco
+import numpy as np
 import torch
 from mjlab.actuator.xml_actuator import XmlActuatorCfg
 from mjlab.entity import Entity, EntityArticulationInfoCfg, EntityCfg
@@ -9,6 +11,7 @@ from mjlab.envs.mdp import observations as obs_fns
 from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.envs.mdp.actions.actions import JointEffortActionCfg
 from mjlab.envs.mdp.events import reset_scene_to_default, resolve_env_ids
+from mjlab.managers.command_manager import CommandTerm, CommandTermCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.manager_base import ManagerTermBase
 from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
@@ -18,6 +21,10 @@ from mjlab.scene.scene import SceneCfg
 from mjlab.sim import SimulationCfg
 from mjlab.terrains.terrain_entity import TerrainEntityCfg
 from mjlab.utils.lab_api.math import subtract_frame_transforms
+
+if TYPE_CHECKING:
+    from mjlab.envs import ManagerBasedRlEnv
+    from mjlab.viewer.debug_visualizer import DebugVisualizer
 
 LABYRINTH_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
 
@@ -78,6 +85,38 @@ def reset_episode(env, env_ids) -> None:
     _target_xy(env)[env_ids] = (
         torch.rand((len(env_ids), 2), device=env.device) * 1.8 - 0.9
     )
+
+
+class TargetMarkerCommand(CommandTerm):
+    @property
+    def command(self) -> torch.Tensor:
+        return torch.zeros(self.num_envs, 3, device=self.device)
+
+    def _resample_command(self, env_ids: torch.Tensor) -> None:
+        pass
+
+    def _update_command(self, env_ids: torch.Tensor | None) -> None:
+        pass
+
+    def _update_metrics(self) -> None:
+        pass
+
+    def _debug_vis_impl(self, visualizer: "DebugVisualizer") -> None:
+        targets = _target_xy(self._env).cpu().numpy()
+        origins = self._env.scene.env_origins.cpu().numpy()
+        for e in visualizer.get_env_indices(self.num_envs):
+            center = origins[e] + np.array([targets[e][0], targets[e][1], 1.05])
+            visualizer.add_box(
+                center=center,
+                size=np.array([0.02, 0.02, 0.02]),
+                mat=np.eye(3),
+                color=(0, 1, 0, 1),
+            )
+
+
+class TargetMarkerCommandCfg(CommandTermCfg):
+    def build(self, env: "ManagerBasedRlEnv") -> TargetMarkerCommand:
+        return TargetMarkerCommand(self, env)
 
 
 class AtTargetTermination(ManagerTermBase):
@@ -166,10 +205,16 @@ def labyrinth_min_env_cfg() -> ManagerBasedRlEnvCfg:
     }
 
     sim = SimulationCfg(njmax=120)
+    commands: dict[str, CommandTermCfg] = {
+        "target_marker": TargetMarkerCommandCfg(
+            debug_vis=True, resampling_time_range=(1e9, 1e9)
+        )
+    }
     return ManagerBasedRlEnvCfg(
         sim=sim,
         scene=_get_scene_cfg(),
         decimation=5,
+        commands=commands,
         events=events,
         actions=actions,
         terminations=terminations,

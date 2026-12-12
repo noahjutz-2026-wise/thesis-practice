@@ -8,17 +8,17 @@ def scene() -> mujoco.MjSpec:
     board.add_geom(
         type=mujoco.mjtGeom.mjGEOM_BOX,
         size=[1, 1, 0.01],
-        solref=[0.005, 1],
-        mass=0.5,
+        solref=[0.01, 1],
+        mass=0.1,
     )
 
     ball = spec.worldbody.add_body(name="ball")
     ball.add_geom(
         type=mujoco.mjtGeom.mjGEOM_SPHERE,
         size=0.01,
-        pos=[0, 0, 0.015],
-        mass=0.001,
-        solref=[0.005, 1],
+        pos=[0, 0, 0.02],
+        mass=0.01,
+        solref=[0.01, 1],
     )
     ball.add_freejoint()
 

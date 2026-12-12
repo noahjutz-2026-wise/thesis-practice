@@ -67,7 +67,10 @@ class ValueMap:
 
     def lookup(self, xy: torch.Tensor) -> torch.Tensor:
         idx = self.to_index(xy)
-        return self.map[idx[..., 0], idx[..., 1]]
+        # from_npz defaults the map to cuda; follow the caller's device so
+        # CPU-side play/eval envs don't mix cuda/cpu tensors (no-op when the
+        # map already lives on xy.device, e.g. GPU training).
+        return self.map.to(xy.device)[idx[..., 0], idx[..., 1]]
 
 
 class ProgressDeltaReward(ManagerTermBase):

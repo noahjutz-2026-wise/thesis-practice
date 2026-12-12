@@ -8,17 +8,42 @@ import numpy as np
 
 MUJOCO_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
 
+# Relationship between axes and ball:
+# Rotation around x -> move toward -y
+# Rotation around y -> move toward x
+
+
+def pid_fn(Kp, Ki, Kd):
+    I = 0
+    prev_error = 0
+
+    def pid(target, measured, dt):
+        nonlocal I, prev_error
+        error = target - measured
+        P = error
+        I += error * dt
+        D = (error - prev_error) / dt
+        u = Kp * P + Ki * I + Kd * D
+        prev_error = error
+        return u
+
+    return pid
+
 
 def ball_in_board_frame(m, d, board_bid, ball_bid):
     R = d.xmat[board_bid].reshape(3, 3)
     return R.T @ (d.xpos[ball_bid] - d.xpos[board_bid])
 
 
-def step(m, d, board_bid, ball_bid):
-    p = ball_in_board_frame(m, d, board_bid, ball_bid)
-    with np.printoptions(precision=2, suppress=True):
-        print(p)
-    # d.ctrl = [math.sin(time.time()), math.cos(time.time())]
+def step(m, d, board_bid, ball_bid, pid_y):
+    pos = ball_in_board_frame(m, d, board_bid, ball_bid)
+    measured_x = pos[0]
+    target_x = 0
+    dt = m.opt.timestep
+
+    a_x = pid_y(target_x, measured_x, dt)
+
+    d.ctrl = [a_x, 0]
 
 
 def main():
@@ -28,10 +53,12 @@ def main():
     board_bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "board")
     ball_bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "ball")
 
+    pid_y = pid_fn(1, 0, 0)
+
     with mujoco.viewer.launch_passive(m, d) as viewer:
         while viewer.is_running():
             step_start = time.time()
-            step(m, d, board_bid, ball_bid)
+            step(m, d, board_bid, ball_bid, pid_y)
             mujoco.mj_step(m, d)
             viewer.sync()
             time_until_next_step = m.opt.timestep - (time.time() - step_start)

@@ -1,3 +1,4 @@
+import json
 import math
 import time
 from pathlib import Path
@@ -7,6 +8,10 @@ import mujoco.viewer
 import numpy as np
 
 MUJOCO_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
+LAYOUT_JSON = (
+    Path(__file__).parents[3]
+    / "706_maze_build123d/src/labyrinth_game_cad/layouts/cyberrunner_hard_layout.json"
+)
 
 # Relationship between axes and ball:
 # Rotation around x -> move toward -y
@@ -16,6 +21,28 @@ MUJOCO_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
 def pattern_circle(t):
     t *= 0.5
     return np.array([math.cos(t), math.sin(t)]) * 0.5
+
+
+def pattern_maze_layout_fn():
+    with open(LAYOUT_JSON) as f:
+        data = json.load(f)
+
+    pts = data["waypoints"]
+    pts = np.array(pts)
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    s = np.r_[0, np.cumsum(seg)]  # arc length at each vertex
+    s /= s[-1]
+
+    def lerp_path(d):
+        pt = np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])])
+        return pt * 5
+
+    def pattern_maze_layout(t):
+        t *= 0.005
+        t %= 1
+        return lerp_path(t)
+
+    return pattern_maze_layout
 
 
 def pid_fn(Kp, Ki, Kd):
@@ -40,12 +67,13 @@ def ball_in_board_frame(m, d, board_bid, ball_bid):
     return R.T @ (d.xpos[ball_bid] - d.xpos[board_bid])
 
 
-def step(m, d, board_bid, ball_bid, pid_x, pid_y):
+def step(m, d, board_bid, ball_bid, pid_x, pid_y, pattern):
     t = time.time()
     pos = ball_in_board_frame(m, d, board_bid, ball_bid)
     measured_x = pos[0]
     measured_y = pos[1]
-    target_x, target_y = list(pattern_circle(t))
+    target_x, target_y = list(pattern(t))
+    print(target_x, target_y)
     dt = m.opt.timestep
 
     a_x = pid_x(target_y, measured_y, dt)
@@ -70,10 +98,12 @@ def main():
     dof = m.body_dofadr[ball_bid]
     d.qvel[dof + 3 + 1] = 10
 
+    pattern_maze_layout = pattern_maze_layout_fn()
+
     with mujoco.viewer.launch_passive(m, d) as viewer:
         while viewer.is_running():
             step_start = time.time()
-            step(m, d, board_bid, ball_bid, pid_x, pid_y)
+            step(m, d, board_bid, ball_bid, pid_x, pid_y, pattern_maze_layout)
             mujoco.mj_step(m, d)
             viewer.sync()
             time_until_next_step = m.opt.timestep - (time.time() - step_start)

@@ -121,11 +121,11 @@ def _get_scene_cfg() -> SceneCfg:
         entities={
             "ball": EntityCfg(
                 spec_fn=_get_ball_spec,
-                init_state=EntityCfg.InitialStateCfg(pos=(0.01, 0.1, 0.16)),
+                init_state=EntityCfg.InitialStateCfg(pos=(0.01, 0.1, 1.03)),
             ),
             "board": EntityCfg(
                 spec_fn=_get_board_spec,
-                init_state=EntityCfg.InitialStateCfg(pos=(0.0, 0.0, 0.15)),
+                init_state=EntityCfg.InitialStateCfg(pos=(0.0, 0.0, 1.0)),
                 articulation=EntityArticulationInfoCfg(
                     actuators=(
                         XmlActuatorCfg(target_names_expr=("joint_x", "joint_y")),
@@ -153,7 +153,7 @@ def labyrinth_min_env_cfg() -> ManagerBasedRlEnvCfg:
         "effort": JointPositionActionCfg(
             entity_name="board",
             actuator_names=("joint_x", "joint_y"),
-            # clip={".*": (-1.0, 1.0)},
+            clip={".*": (-1.0, 1.0)},
         )
     }
     terminations = {
@@ -175,5 +175,5 @@ def labyrinth_min_env_cfg() -> ManagerBasedRlEnvCfg:
         terminations=terminations,
         rewards=rewards,
         observations=observations,
-        episode_length_s=10,
+        episode_length_s=30,
     )

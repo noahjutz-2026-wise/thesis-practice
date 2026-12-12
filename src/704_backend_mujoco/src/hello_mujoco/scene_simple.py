@@ -15,7 +15,7 @@ def scene() -> mujoco.MjSpec:
     ball = spec.worldbody.add_body(name="ball")
     ball.add_geom(
         type=mujoco.mjtGeom.mjGEOM_SPHERE,
-        size=0.01,
+        size=0.02,
         pos=[0, 0, 0.02],
         mass=0.01,
         solref=[0.01, 1],

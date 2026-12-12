@@ -41,9 +41,9 @@ def step(m, d, board_bid, ball_bid, pid_y):
     target_x = 0
     dt = m.opt.timestep
 
-    a_x = pid_y(target_x, measured_x, dt)
+    a_y = pid_y(target_x, measured_x, dt)
 
-    d.ctrl = [a_x, 0]
+    d.ctrl = [0, a_y]
 
 
 def main():
@@ -54,6 +54,9 @@ def main():
     ball_bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "ball")
 
     pid_y = pid_fn(1, 0, 0)
+
+    dof = m.body_dofadr[ball_bid]
+    d.qvel[dof + 3 + 1] = 10
 
     with mujoco.viewer.launch_passive(m, d) as viewer:
         while viewer.is_running():

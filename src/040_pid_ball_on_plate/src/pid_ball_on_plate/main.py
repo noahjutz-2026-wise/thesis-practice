@@ -13,6 +13,11 @@ MUJOCO_XML = Path(__file__).parents[3] / "704_backend_mujoco/export.xml"
 # Rotation around y -> move toward x
 
 
+def pattern_circle(t):
+    t *= 0.5
+    return np.array([math.cos(t), math.sin(t)]) * 0.5
+
+
 def pid_fn(Kp, Ki, Kd):
     I = 0
     prev_error = 0
@@ -36,11 +41,11 @@ def ball_in_board_frame(m, d, board_bid, ball_bid):
 
 
 def step(m, d, board_bid, ball_bid, pid_x, pid_y):
+    t = time.time()
     pos = ball_in_board_frame(m, d, board_bid, ball_bid)
     measured_x = pos[0]
     measured_y = pos[1]
-    target_x = 0
-    target_y = 0
+    target_x, target_y = list(pattern_circle(t))
     dt = m.opt.timestep
 
     a_x = pid_x(target_y, measured_y, dt)

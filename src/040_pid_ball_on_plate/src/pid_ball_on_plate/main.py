@@ -41,6 +41,7 @@ def pattern_maze_layout_fn():
 
     def pattern_maze_layout(t):
         x = -t0 + t * 0.005 % 1
+        print(x)
         return lerp_path(x)
 
     return pattern_maze_layout
@@ -74,13 +75,13 @@ def step(m, d, board_bid, ball_bid, pid_x, pid_y, pattern):
     measured_x = pos[0]
     measured_y = pos[1]
     target_x, target_y = list(pattern(t))
-    print(target_x, target_y)
     dt = m.opt.timestep
 
     a_x = pid_x(target_y, measured_y, dt)
     a_y = pid_y(target_x, measured_x, dt)
 
-    d.ctrl = [a_x, a_y]
+    k = 0.01
+    d.ctrl = [a_x * k, a_y * k]
 
 
 def main():
@@ -90,9 +91,9 @@ def main():
     board_bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "board")
     ball_bid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "ball")
 
-    Kp = 0.3
-    Ki = 0.003
-    Kd = 4
+    Kp = 16
+    Ki = 1
+    Kd = 1
     pid_y = pid_fn(Kp, Ki, Kd)
     pid_x = pid_fn(-Kp, -Ki, -Kd)
 

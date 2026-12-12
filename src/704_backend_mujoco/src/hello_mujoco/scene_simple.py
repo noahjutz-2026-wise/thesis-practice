@@ -43,13 +43,16 @@ def scene() -> mujoco.MjSpec:
     )
 
     for ax in ("x", "y"):
+        kp = 1
+        kv = 0
         spec.add_actuator(
-            type=mujoco.mjtActuator.mjACTUATOR_POSITION,
             trntype=mujoco.mjtTrn.mjTRN_JOINT,
+            biastype=mujoco.mjtBias.mjBIAS_AFFINE,
             name=f"motor_{ax}",
             target=f"joint_{ax}",
             ctrlrange=[-1, 1],
-            gainprm=[1] + [0] * 9,
+            gainprm=[kp] + [0] * 9,
+            biasprm=[0, -kp, -kv] + [0] * 7,
         )
 
     return spec

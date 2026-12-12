@@ -1,5 +1,5 @@
-# from hello_mujoco.scene import scene
-from hello_mujoco.scene_simple import scene
+from hello_mujoco.scene import scene
+# from hello_mujoco.scene_simple import scene
 
 
 def export():

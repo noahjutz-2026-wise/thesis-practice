@@ -33,14 +33,15 @@ def pattern_maze_layout_fn():
     s = np.r_[0, np.cumsum(seg)]  # arc length at each vertex
     s /= s[-1]
 
+    t0 = time.time() * 0.005 % 1
+
     def lerp_path(d):
         pt = np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])])
-        return pt * 5
+        return pt
 
     def pattern_maze_layout(t):
-        t *= 0.005
-        t %= 1
-        return lerp_path(t)
+        x = -t0 + t * 0.005 % 1
+        return lerp_path(x)
 
     return pattern_maze_layout
 

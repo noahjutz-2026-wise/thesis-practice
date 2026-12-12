@@ -6,6 +6,7 @@ from mjlab.actuator.xml_actuator import XmlActuatorCfg
 from mjlab.entity import Entity, EntityArticulationInfoCfg, EntityCfg
 from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnvCfg
 from mjlab.envs.mdp import observations as obs_fns
+from mjlab.envs.mdp.actions import JointPositionActionCfg
 from mjlab.envs.mdp.actions.actions import JointEffortActionCfg
 from mjlab.envs.mdp.events import reset_scene_to_default, resolve_env_ids
 from mjlab.managers.event_manager import EventTermCfg
@@ -14,6 +15,7 @@ from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationT
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.termination_manager import TerminationTermCfg
 from mjlab.scene.scene import SceneCfg
+from mjlab.sim import SimulationCfg
 from mjlab.terrains.terrain_entity import TerrainEntityCfg
 from mjlab.utils.lab_api.math import subtract_frame_transforms
 
@@ -148,19 +150,24 @@ def labyrinth_min_env_cfg() -> ManagerBasedRlEnvCfg:
     }
     events = {"reset": EventTermCfg(mode="reset", func=reset_episode)}
     actions = {
-        "effort": JointEffortActionCfg(
+        "effort": JointPositionActionCfg(
             entity_name="board",
             actuator_names=("joint_x", "joint_y"),
-            clip={".*": (-1.0, 1.0)},
+            # clip={".*": (-1.0, 1.0)},
         )
     }
     terminations = {
         "fallen": TerminationTermCfg(func=ball_fallen),
         "at_target": TerminationTermCfg(func=AtTargetTermination),
     }
-    rewards = {"distance": RewardTermCfg(func=distance_reward, weight=1.0)}
+    rewards = {
+        "distance": RewardTermCfg(func=distance_reward, weight=1.0),
+        "fallen": RewardTermCfg(func=ball_fallen, weight=-100.0),
+    }
 
+    sim = SimulationCfg(njmax=120)
     return ManagerBasedRlEnvCfg(
+        sim=sim,
         scene=_get_scene_cfg(),
         decimation=5,
         events=events,

@@ -78,6 +78,8 @@ def scene() -> mujoco.MjSpec:
         range=[-10, 10],
         armature=0.005,
         frictionloss=0.01,
+        damping=0.1,
+        stiffness=0.1,
     )
     maze.add_joint(
         name="joint_y",
@@ -87,6 +89,8 @@ def scene() -> mujoco.MjSpec:
         range=[-10, 10],
         armature=0.005,
         frictionloss=0.01,
+        damping=0.1,
+        stiffness=0.1,
     )
 
     ball = spec.worldbody.add_body(name="ball", pos=[0.01, 0.100, 0.01])
@@ -172,12 +176,16 @@ def scene() -> mujoco.MjSpec:
     )
 
     for ax in ("x", "y"):
+        lim = np.deg2rad(10)
+        kp = 1
+        kv = 0
         spec.add_actuator(
-            type=mujoco.mjtActuator.mjACTUATOR_VELOCITY,
             trntype=mujoco.mjtTrn.mjTRN_JOINT,
+            biastype=mujoco.mjtBias.mjBIAS_AFFINE,
             name=f"motor_{ax}",
             target=f"joint_{ax}",
-            ctrlrange=[-1, 1],
-            gainprm=[0.25] + [0] * 9,
+            ctrlrange=[-lim, lim],
+            gainprm=[kp] + [0] * 9,
+            biasprm=[0, -kp, -kv] + [0] * 7,
         )
     return spec

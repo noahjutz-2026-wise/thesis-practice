@@ -52,7 +52,7 @@ def scene() -> mujoco.MjSpec:
         "ball": [0.122, 0.58, 1, 1],
     }
 
-    for part in ["floor", "outer", "walls"]:
+    for part in ["outer", "walls"]:
         base_path = MESH_PATH / f"{part}_parts"
         for p in os.listdir(base_path):
             name = basename(p)
@@ -62,6 +62,12 @@ def scene() -> mujoco.MjSpec:
             maze.add_geom(
                 type=mujoco.mjtGeom.mjGEOM_MESH, meshname=name, rgba=colors[part]
             )
+
+    maze.add_geom(
+        type=mujoco.mjtGeom.mjGEOM_BOX,
+        size=[0.290, 0.240, 0.02],
+        pos=[0, 0, -0.02],
+    )
 
     maze.add_site(
         name="imu_site",

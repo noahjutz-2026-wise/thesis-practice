@@ -1,0 +1,10 @@
+WARNING Thu Dec 17 15:28:17 2026: OpenGL error 0x502 in or before mjr_makeContext
+
+WARNING Thu Dec 17 15:28:40 2026: OpenGL error 0x502 in or before mjr_makeContext
+
+WARNING Thu Dec 17 15:31:54 2026: OpenGL error 0x502 in or before mjr_makeContext
+
+WARNING Thu Dec 17 15:32:02 2026: OpenGL error 0x502 in or before mjr_makeContext
+
+WARNING Thu Dec 17 15:32:39 2026: OpenGL error 0x502 in or before mjr_makeContext
+

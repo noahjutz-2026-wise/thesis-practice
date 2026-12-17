@@ -24,7 +24,7 @@ def pattern_circle(t):
 
 
 def pattern_maze_layout_fn():
-    speed = 0.001
+    speed = 0.005
     with open(LAYOUT_JSON) as f:
         data = json.load(f)
 
@@ -34,14 +34,14 @@ def pattern_maze_layout_fn():
     s = np.r_[0, np.cumsum(seg)]  # arc length at each vertex
     s /= s[-1]
 
-    t0 = time.time() * speed % 1
+    t0 = time.time()
 
     def lerp_path(d):
         pt = np.array([np.interp(d, s, pts[:, 0]), np.interp(d, s, pts[:, 1])])
         return pt
 
     def pattern_maze_layout(t):
-        x = -t0 + t * speed % 1
+        x = ((-t0 + t) * speed) % 1
         print(x)
         return lerp_path(x)
 

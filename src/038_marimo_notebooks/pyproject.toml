@@ -9,6 +9,7 @@ dependencies = [
     "ahrs>=0.4.0",
     "altair>=6.3.0",
     "jax[cuda13]>=0.12.1",
+    "manim>=0.22.1",
     "marimo>=0.25.2",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
